@@ -16,7 +16,7 @@ input{flex:1 1 220px}.d{white-space:nowrap}.v{min-width:300px;overflow-wrap:anyw
 </style></head><body>
 <header><h1>Ceļu būvnieki</h1><div class="m" id="atj"></div></header>
 <main><h2>Uzņēmumi</h2><div class="w"><table id="uz"></table></div>
-<p class="m">Apgrozījums, peļņa un darbinieki ir no jaunākā Uzņēmumu reģistrā publicētā gada pārskata. Līgumu summā ir EIS datos šogad pirmoreiz publicētie līgumi ar pēdējo zināmo summu, bez vispārīgajām vienošanām; apvienības līgums ieskaitīts pilnā apmērā katram dalībniekam no šī saraksta.</p>
+<p class="m">Apgrozījums, peļņa un darbinieki ir no paša uzņēmuma (ne grupas) jaunākā gada pārskata: <a href="https://data.gov.lv/dati/lv/dataset/gada-parskatu-finansu-dati" target="_blank" rel="noopener">Uzņēmumu reģistra atvērtie dati</a>. Skaitļi ved uz uzņēmuma lapu vietnē Datreal, kur redzami arī iepriekšējie gadi. Līgumu summā ir <a href="https://data.gov.lv/dati/lv/dataset/iepirkumu-rezultatu-datu-grupa" target="_blank" rel="noopener">EIS datos</a> šogad pirmoreiz publicētie līgumi ar pēdējo zināmo summu, bez vispārīgajām vienošanām; apvienības līgums ieskaitīts pilnā apmērā katram dalībniekam no šī saraksta.</p>
 <h2>Jaunumi</h2><div class="f"><select id="fk" aria-label="Uzņēmums"></select><select id="fv" aria-label="Veids"></select><input id="fq" type="search" placeholder="Meklēt" aria-label="Meklēt"></div>
 <div class="w"><table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table></div><button id="vel" hidden>Rādīt vēl</button>
 <footer class="m" id="av"></footer></main>
@@ -25,8 +25,9 @@ const D=/*DATI*/null,$=i=>document.getElementById(i),E=s=>String(s??'').replace(
 const dd=s=>s?s.split('-').reverse().join('.'):'',nn=(x,b=0)=>x==null||x===''?'–':Number(x).toLocaleString('lv-LV',{maximumFractionDigits:0}),U=Object.fromEntries(D.uzn.map(u=>[u.kods,u.n]));
 const drosa=u=>/^https?:/.test(u)?u:'#';
 $('atj').textContent='Atjaunots '+D.atj;
-$('uz').innerHTML='<thead><tr><th>Uzņēmums</th><th>Reģ. nr.</th><th class="n">Pārskata gads</th><th class="n">Apgrozījums, €</th><th class="n">Peļņa, €</th><th class="n">Darbinieki</th><th class="n">Piedāvājumi '+D.gads+'</th><th class="n">Līgumi '+D.gads+', €</th></tr></thead><tbody>'+
-D.uzn.map(u=>`<tr class="g"><td colspan="6"><b>${E(u.n)}</b></td><td class="n">${nn(u.pied)}</td><td class="n">${nn(u.lig)}</td></tr>`+u.firmas.map(f=>`<tr><td>${E(f.n)}</td><td>${E(f.reg)}</td><td class="n">${E(f.gads||'–')}</td><td class="n">${nn(f.net_turnover)}</td><td class="n">${nn(f.net_income)}</td><td class="n">${nn(f.darbinieki)}</td><td></td><td></td></tr>`).join('')).join('')+'</tbody>';
+const PI='piedavajums' in D.veidi,sk=(f,x)=>x==null||x===''?'–':`<a href="https://datreal.com/en/lv/company/${encodeURIComponent(f.reg)}" target="_blank" rel="noopener">${nn(x)}</a>`;
+$('uz').innerHTML='<thead><tr><th>Uzņēmums</th><th>Reģ. nr.</th><th class="n">Pārskata gads</th><th class="n">Apgrozījums, €</th><th class="n">Peļņa, €</th><th class="n">Darbinieki</th>'+(PI?'<th class="n">Piedāvājumi '+D.gads+'</th>':'')+'<th class="n">Līgumi '+D.gads+', €</th></tr></thead><tbody>'+
+D.uzn.map(u=>`<tr class="g"><td colspan="6"><b>${E(u.n)}</b></td>${PI?`<td class="n">${nn(u.pied)}</td>`:''}<td class="n">${nn(u.lig)}</td></tr>`+u.firmas.map(f=>`<tr><td>${E(f.n)}</td><td>${E(f.reg)}</td><td class="n">${E(f.gads||'–')}</td><td class="n">${sk(f,f.net_turnover)}</td><td class="n">${sk(f,f.net_income)}</td><td class="n">${sk(f,f.darbinieki)}</td>${PI?'<td></td>':''}<td></td></tr>`).join('')).join('')+'</tbody>';
 $('fk').innerHTML='<option value="">Visi uzņēmumi</option>'+D.uzn.map(u=>`<option value="${E(u.kods)}">${E(u.n)}</option>`).join('');
 $('fv').innerHTML='<option value="">Visi veidi</option>'+Object.entries(D.veidi).map(([k,v])=>`<option value="${k}">${E(v)}</option>`).join('');
 const K=[['atrasts','Atrasts'],['kods','Uzņēmums'],['veids','Veids'],['virsraksts','Jaunums'],['avots','Avots'],['datums','Datums']];let k='atrasts',z=-1,cik=100;

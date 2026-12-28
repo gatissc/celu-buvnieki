@@ -381,12 +381,14 @@ def registrs(ctx):
     return out
 
 def parskati(ctx, rindas, rk):
-    """Jaunākais gada pārskats katram uzņēmumam."""
+    """Jaunākais paša uzņēmuma gada pārskats (UGP). Konsolidēto (UKGP, visa grupa) ņem tikai tad, ja cita nav."""
     p = {}
+    kons = lambda r: "UKGP" in str(r.get("source_type", "")).upper()
+    pasu = {regnr(r[rk]) for r in rindas if not kons(r)}
     for r in rindas:
         reg, g = regnr(r[rk]), int(float(r["year"] or 0))
         if reg in ctx.reg and g >= p.get(reg, {}).get("gads", 0):
-            if "kons" in str(r.get("source_type", "")).lower() and g == p.get(reg, {}).get("gads"): continue
+            if kons(r) and reg in pasu: continue
             p[reg] = dict(gads=g, darbinieki=r.get("employees"), id=str(r.get("id", "")).split(".")[0], reiz=1000 if "THOUS" in str(r.get("rounded_to_nearest", "")).upper() else 1)
     return p
 
@@ -480,7 +482,7 @@ def lapa(ctx, arhivs, sakne):
     for u in ctx.uzn:
         fir = [dict(reg=r, n=n, **{k: v for k, v in (ctx.stav.get("parskati") or {}).get(r, {}).items() if k not in ("id", "reiz")}) for r, n in u["reg"].items()]
         uzn.append(dict(kods=u["kods"], n=u["nosaukums"], firmas=fir, lig=ctx.stav.get("ligumi_gada", {}).get(u["kods"]), pied=ctx.stav.get("piedavajumi_gada", {}).get(u["kods"])))
-    d = dict(atj=dt.datetime.now(ZoneInfo("Europe/Riga")).strftime("%d.%m.%Y %H:%M"), gads=ctx.diena.year, uzn=uzn, veidi=VEIDI,
+    d = dict(atj=dt.datetime.now(ZoneInfo("Europe/Riga")).strftime("%d.%m.%Y %H:%M"), gads=ctx.diena.year, uzn=uzn, veidi={k: v for k, v in VEIDI.items() if k != "piedavajums" or ctx.iest.get("piedavajumi", True)},
              avoti=ctx.stav.get("avoti", {}), ier=sorted(arhivs, key=lambda x: (x["atrasts"], x["datums"]), reverse=True)[:3000])
     js = json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     (sakne / "docs").mkdir(exist_ok=True)
@@ -500,6 +502,10 @@ def palaist(sakne=SAKNE, diena=None):
     for u in ctx.uzn:
         for a in u.get("majaslapas") or []:
             darbi.append((a, urllib.parse.urlparse(a).netloc, lambda c, u=u, a=a: viena_lapa(c, u, a)))
+    if not ctx.iest.get("piedavajumi", True):
+        darbi = [d for d in darbi if d[0] != "piedavajumi"]
+        arhivs = [x for x in arhivs if x["veids"] != "piedavajums"]
+        stav.get("avoti", {}).pop("EIS piedāvājumi", None); stav.pop("piedavajumi_gada", None)
     jauni, av, neizd = [], stav.setdefault("avoti", {}), []
     for kods, nos, f in darbi:
         kopija = json.dumps(stav)          # ja avots pusceļā kļūdās, neko neiegaumē, lai nākamreiz nepazustu
@@ -534,7 +540,7 @@ def palaist(sakne=SAKNE, diena=None):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as g:
             g.write(kops + "\n\n| Avots | Stāvoklis |\n|---|---|\n" + "".join(f"| {n} | {'kārtībā' if not a['kl'] else 'kļūda, reizes pēc kārtas: ' + str(a['kl'])} |\n" for n, a in av.items()))
     visi_zinu = {"google", "bing"} <= set(neizd)
-    visi_dati = {"piedavajumi", "ligumi", "registrs"} <= set(neizd)
+    visi_dati = {"ligumi", "registrs"} <= set(neizd)
     return 1 if kl or visi_zinu or visi_dati else 0
 
 

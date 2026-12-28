@@ -69,6 +69,7 @@ rss_pilnteksts:
   - {nosaukums: Latvijas Valsts ceļi, adrese: "https://lvceli.lv/feed/"}
 
 iestatijumi:
+  piedavajumi: false         # true = rādīt arī piedāvājumus iepirkumos
   sutit_epastu: false        # true = sūtīt arī e-pastu (vajag GMAIL_LIETOTAJS un GMAIL_PAROLE)
   pirma_reize_dienas: 30     # cik senus notikumus rādīt pirmajā reizē
   zinu_dienas: 7             # cik dienas atpakaļ meklē ziņas ikdienā

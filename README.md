@@ -18,11 +18,11 @@ Katru dienu ap plkst. 18:00 apkopo jaunumus par SC Grupu, Binders (t.sk. Limbaž
 |---|---|
 | Google un Bing ziņas | raksti, kuros minēts uzņēmums |
 | Latvijas Valsts ceļu ziņas | teikums, kurā minēts uzņēmums (piemēram, līgumcena) |
-| EIS dati portālā data.gov.lv | jauni piedāvājumi ar cenu un vietu pēc cenas; jauni līgumi un līguma summas izmaiņas |
+| EIS dati portālā data.gov.lv | jauni līgumi un līguma summas izmaiņas (piedāvājumus ieslēdz ar `piedavajumi: true`) |
 | Uzņēmumu reģistra dati portālā data.gov.lv | izmaiņas (amatpersonas, dalībnieki, adrese u. c.), jauni gada pārskati |
 | Uzņēmumu mājaslapas | jaunas sadaļas, raksti un projekti |
 
-Pirmajā reizē rāda ziņas un piedāvājumus par pēdējām 30 dienām. Līgumus, reģistra datus un mājaslapas pirmajā reizē tikai iegaumē un par izmaiņām ziņo no nākamās reizes.
+Pirmajā reizē rāda ziņas par pēdējām 30 dienām. Līgumus, reģistra datus un mājaslapas pirmajā reizē tikai iegaumē un par izmaiņām ziņo no nākamās reizes.
 
 ## Pielāgošana
 
