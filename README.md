@@ -20,6 +20,7 @@ Katru dienu ap plkst. 18:00 apkopo jaunumus par SC Grupu, Binders (t.sk. Limbaž
 | Latvijas Valsts ceļu ziņas | teikums, kurā minēts uzņēmums (piemēram, līgumcena) |
 | EIS dati portālā data.gov.lv | jauni līgumi un līguma summas izmaiņas (piedāvājumus ieslēdz ar `piedavajumi: true`) |
 | Uzņēmumu reģistra dati portālā data.gov.lv | izmaiņas (amatpersonas, dalībnieki, adrese u. c.), jauni gada pārskati |
+| YouTube | jauni video uzņēmumu kanālos (Binders, Igate, A.C.B., SC Grupa) |
 | Uzņēmumu mājaslapas | jaunas sadaļas, raksti un projekti |
 
 Pirmajā reizē rāda ziņas par pēdējām 30 dienām. Līgumus, reģistra datus un mājaslapas pirmajā reizē tikai iegaumē un par izmaiņām ziņo no nākamās reizes.

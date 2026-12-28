@@ -4,6 +4,7 @@
 #   apvieniba - vārdi, pēc kuriem EIS atrod piegādātāju apvienības ar šo uzņēmumu
 #   zinas   - meklējumi ziņu meklētājos
 #   majaslapas - lapas, kurās meklē jaunas saites
+#   youtube - YouTube kanāla ID (sākas ar UC)
 uznemumi:
   - kods: A
     nosaukums: SC Grupa
@@ -12,6 +13,7 @@ uznemumi:
     apvieniba: ["sc grupa", "saldus ceļinieks"]
     zinas: ['"SC Grupa" (ceļu OR asfalta OR būvdarbi OR Saldus)']
     majaslapas: ["https://www.scgrupa.lv/"]
+    youtube: UCmFL6EUmTUJ3zvcTM1SLzDA
 
   - kods: B
     nosaukums: Binders
@@ -20,6 +22,7 @@ uznemumi:
     apvieniba: ["binders", "limbažu ceļi"]
     zinas: ['"Binders" (ceļu OR asfalta OR būvdarbi OR tilta)', '"Limbažu ceļi"']
     majaslapas: ["https://binders.lv/"]
+    youtube: UCYGBA_owmDcUlUOSmQc1rBA
 
   - kods: C
     nosaukums: CBS Igate
@@ -28,6 +31,7 @@ uznemumi:
     apvieniba: ["igate"]
     zinas: ['"Igate" (ceļu OR asfalta OR būvdarbi OR Jelgava)', '"Igates betons"']
     majaslapas: ["https://www.igate.lv/"]
+    youtube: UCe1E-x2xn3WV3R0SYc7Gi2g
 
   - kods: D
     nosaukums: ACBR / A.C.B.
@@ -37,6 +41,7 @@ uznemumi:
     apvieniba: ["acbr", "acb", "a.c.b"]
     zinas: ['"ACBR" (ceļu OR asfalta OR būvdarbi OR tilta)', '"A.C.B." (ceļu OR asfalta OR būvdarbi) Latvija']
     majaslapas: ["https://acb.lv/"]
+    youtube: UCex66QdxYVaRfsAtqu231Tg
 
   - kods: E
     nosaukums: CTB

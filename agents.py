@@ -16,7 +16,7 @@ SAKNE = Path(__file__).parent
 API = "https://data.gov.lv/dati/api/3/action/"
 EIS = "https://www.eis.gov.lv/EKEIS/Supplier/Procurement/"
 UA = "Mozilla/5.0 (compatible; celu-buvnieki/1.0)"
-VEIDI = {"zina": "Ziņas", "ligums": "Līgumi", "piedavajums": "Piedāvājumi iepirkumos", "registrs": "Uzņēmumu reģistrs", "majaslapa": "Mājaslapas"}
+VEIDI = {"zina": "Ziņas", "video": "YouTube", "ligums": "Līgumi", "piedavajums": "Piedāvājumi iepirkumos", "registrs": "Uzņēmumu reģistrs", "majaslapa": "Mājaslapas"}
 SES = requests.Session()
 SES.headers.update({"User-Agent": UA, "Accept-Language": "lv,en;q=0.5"})
 
@@ -167,6 +167,23 @@ def zinas_rss(ctx):
                 if ctx.jauns(atsl("z", u["kods"], norm(z["virsraksts"]))):
                     out.append(ieraksts(atsl("z", u["kods"], norm(z["virsraksts"])), "zina", u["kods"], z["virsraksts"], t, z["saite"], av["nosaukums"], z["datums"]))
             time.sleep(1)
+    return out
+
+
+# ---------- YouTube ----------
+YT = "https://www.youtube.com/"
+def youtube(ctx, u, kanals):
+    """Kanāla publiskā jaunumu plūsma (pēdējie 15 video)."""
+    a, out = "{http://www.w3.org/2005/Atom}", []
+    sakne = ET.fromstring(lejupielade(YT + "feeds/videos.xml", {"channel_id": kanals}).content)
+    if sakne.tag != a + "feed": raise RuntimeError("negaidīta YouTube atbilde")
+    for v in sakne.iter(a + "entry"):
+        vid = (v.findtext("{http://www.youtube.com/xml/schemas/2015}videoId") or "").strip()
+        try: d = str(dt.datetime.fromisoformat((v.findtext(a + "published") or "").replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Riga")).date())
+        except ValueError: d = ""
+        if not vid or not ctx.jauns("y" + vid) or not ctx.svaigs(d): continue
+        apr = re.sub(r"\s+", " ", v.findtext(".//{http://search.yahoo.com/mrss/}description") or "").strip()
+        out.append(ieraksts("y" + vid, "video", u["kods"], (v.findtext(a + "title") or "Video").strip(), iss(apr, 250), YT + "watch?v=" + vid, "YouTube: " + (sakne.findtext(a + "title") or u["nosaukums"]), d))
     return out
 
 
@@ -494,7 +511,7 @@ def lapa(ctx, arhivs, sakne):
     uzn = []
     for u in ctx.uzn:
         fir = [dict(reg=r, n=n, **{k: v for k, v in (ctx.stav.get("parskati") or {}).get(r, {}).items() if k not in ("id", "reiz")}) for r, n in u["reg"].items()]
-        uzn.append(dict(kods=u["kods"], n=u["nosaukums"], firmas=fir, lig=ctx.stav.get("ligumi_gada", {}).get(u["kods"]), pied=ctx.stav.get("piedavajumi_gada", {}).get(u["kods"])))
+        uzn.append(dict(kods=u["kods"], n=u["nosaukums"], yt=YT + "channel/" + u["youtube"] if u.get("youtube") else None, firmas=fir, lig=ctx.stav.get("ligumi_gada", {}).get(u["kods"]), pied=ctx.stav.get("piedavajumi_gada", {}).get(u["kods"])))
     d = dict(atj=dt.datetime.now(ZoneInfo("Europe/Riga")).strftime("%d.%m.%Y %H:%M"), gads=ctx.diena.year, uzn=uzn, veidi={k: v for k, v in VEIDI.items() if k != "piedavajums" or ctx.iest.get("piedavajumi", True)},
              avoti=ctx.stav.get("avoti", {}), ier=sorted(arhivs, key=lambda x: (x["atrasts"], x["datums"]), reverse=True)[:3000])
     js = json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
@@ -515,6 +532,7 @@ def palaist(sakne=SAKNE, diena=None):
     for u in ctx.uzn:
         for a in u.get("majaslapas") or []:
             darbi.append((a, urllib.parse.urlparse(a).netloc, lambda c, u=u, a=a: viena_lapa(c, u, a)))
+        if u.get("youtube"): darbi.append((u["youtube"], f"YouTube {u['nosaukums']}", lambda c, u=u: youtube(c, u, u["youtube"])))
     if not ctx.iest.get("piedavajumi", True):
         darbi = [d for d in darbi if d[0] != "piedavajumi"]
         arhivs = [x for x in arhivs if x["veids"] != "piedavajums"]
