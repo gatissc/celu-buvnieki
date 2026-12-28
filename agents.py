@@ -74,6 +74,10 @@ class Konteksts:
     def pirmais(self, avots): return avots not in self.stav.setdefault("saktie", [])
     def beigts(self, avots):
         if self.pirmais(avots): self.stav["saktie"].append(avots)
+    def jaunpienaceji(self, avots, tagad, lidz_sim):
+        """Kuri uzņēmumi šim avotam ir pirmoreiz: to vēsturi tikai iegaumē, nevis ziņo kā jaunumus."""
+        z = self.stav.setdefault("zinami", {}); vecie = set(z.get(avots, lidz_sim)); z[avots] = sorted(vecie | set(tagad))
+        return set(tagad) - vecie
     def jauns(self, id):
         if id in self.redz: return False
         self.redz[id] = str(self.diena)
@@ -105,8 +109,9 @@ def lidzigs(ctx, kods, virsraksts):
     return False
 
 def zinas_google(ctx):
-    dienas = ctx.iest["pirma_reize_dienas" if ctx.pirmais("google") else "zinu_dienas"]; out = []
+    out = []; jaunie = ctx.jaunpienaceji("google", [u["kods"] for u in ctx.uzn], [] if ctx.pirmais("google") else "ABCDEFG")
     for u in ctx.uzn:
+        dienas = ctx.iest["pirma_reize_dienas" if u["kods"] in jaunie else "zinu_dienas"]
         for q in u["zinas"]:
             r = lejupielade("https://news.google.com/rss/search", dict(q=f"{q} when:{dienas}d", hl="lv", gl="LV", ceid="LV:lv"))
             for z in lasi_rss(r.content):
@@ -269,7 +274,7 @@ def savienot(rindas):
 
 def ligumi(ctx):
     out, sumas, gads = [], {}, ctx.diena.year
-    pirmais = "ligumi3" not in ctx.stav; zin = ctx.stav.setdefault("ligumi3", {}); [ctx.stav.pop(x, None) for x in ("ligumi", "ligumi2")]
+    zin = ctx.stav.setdefault("ligumi3", {}); [ctx.stav.pop(x, None) for x in ("ligumi", "ligumi2")]
     rez = gada_resursi("iepirkumu-rezultatu-datu-grupa", set(range(gads - 7, gads + 1)))   # vecie gadi vajadzīgi, lai grozījumu neuzskatītu par jaunu līgumu
     if not {gads, gads - 1} & set(rez): raise RuntimeError("nav atrasts jaunākais līgumu fails")
     rindas, redz = [], set()
@@ -295,7 +300,8 @@ def ligumi(ctx):
         skait.add(dk)
         if v["gads"] == gads and v["s"] and not v["vv"]: sumas[v["kods"]] = sumas.get(v["kods"], 0) + v["s"]
     main = {a: v for a, v in visi.items() if a not in zin or (v["s"] and abs(v["s"] - (zin[a] or 0)) > .01)}
-    nos, ids = {}, [] if pirmais else sorted({v["i"] for v in main.values()})
+    jaunie = ctx.jaunpienaceji("ligumi", [u["kods"] for u in ctx.uzn], {a.split("|")[-1] for a in zin})
+    nos, ids = {}, sorted({v["i"] for v in main.values() if v["kods"] not in jaunie})
     ped = gada_resursi("iepirkumu-piedavajumu-atversanu-datu-grupa", set(range(gads - 7, gads + 1))) if ids else {}
     for n in range(0, len(ids), 50):
         sar = ",".join(f"'{x}','{x}.0'" for x in ids[n:n + 50])
@@ -304,7 +310,7 @@ def ligumi(ctx):
                 nos[iep_id(r["id"])] = tirs(r["n"]), tirs(r["p"])
     for a, v in main.items():
         bija = zin.get(a); zin[a] = v["s"]
-        if pirmais: continue         # datos nav noslēgšanas datuma, tāpēc pirmajā reizē tikai iegaumē
+        if v["kods"] in jaunie: continue         # datos nav noslēgšanas datuma, tāpēc pirmajā reizē tikai iegaumē
         n, p = nos.get(v["i"], (f"Iepirkums {v['i']}", ""))
         s = eur(v["s"]) if v["s"] else "summa nav norādīta"
         if bija: t = f"{v['c']}: līguma summa mainīta no {eur(bija)} uz {s}"
@@ -341,6 +347,7 @@ def registrs(ctx):
     pakas = api("package_search", fq="organization:ur", rows=200)["results"]
     if not pakas: raise RuntimeError("nav atrasta neviena Uzņēmumu reģistra datu kopa")
     kluda, fin = 0, {}
+    jaunie = ctx.jaunpienaceji("registrs", ctx.reg, {a.split("|")[0] for t in tab.values() for a in t})
     sar = ",".join(f"'{r}'" for r in ctx.reg)
     for pk in pakas:
         for rs in pk["resources"]:
@@ -373,6 +380,7 @@ def registrs(ctx):
                                     f"https://data.gov.lv/dati/lv/dataset/{pk['name']}", v, str(ctx.diena)))
             saskano(jaunas, vecas)
             for a, t in jaunas.items():
+                if a.split("|")[0] in jaunie: continue
                 if a not in vecas: liec(a, "jauns ieraksts reģistrā", rinda_teksta(t))
                 elif t != vecas[a]:
                     # salīdzina tikai kopīgos laukus, lai jauna kolonna portālā neizskatītos pēc izmaiņām

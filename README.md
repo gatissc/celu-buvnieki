@@ -1,6 +1,6 @@
 # Ceļu būvnieki
 
-Katru dienu ap plkst. 18:00 apkopo jaunumus par SC Grupu, Binders (t.sk. Limbažu ceļi), CBS Igate (t.sk. Ceļu būvniecības sabiedrība Igate, Igates Betons), ACBR (t.sk. A.C.B.), CTB, VIA un VIANOVA. Rezultāts ir pārskata lapa `docs/index.html`. E-pasts ir izslēgts; to ieslēdz ar `sutit_epastu: true` failā `uznemumi.yaml`.
+Katru dienu ap plkst. 18:00 apkopo jaunumus par SC Grupu, Binders (t.sk. Limbažu ceļi), CBS Igate (t.sk. Ceļu būvniecības sabiedrība Igate, Igates Betons), ACBR (t.sk. A.C.B.), CTB, VIA, VIANOVA un Valkas ceļiem. Rezultāts ir pārskata lapa `docs/index.html`. E-pasts ir izslēgts; to ieslēdz ar `sutit_epastu: true` failā `uznemumi.yaml`.
 
 ## Uzstādīšana
 

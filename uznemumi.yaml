@@ -64,6 +64,15 @@ uznemumi:
     zinas: ['"Vianova" (ceļu OR asfalta OR būvdarbi OR ielas)']
     majaslapas: ["https://www.vianova.lv/lv"]
 
+  - kods: H
+    nosaukums: Valkas ceļi
+    reg: {"44103112575": "SIA Valkas ceļi"}
+    # "Valkas ceļi" var nozīmēt arī ceļus Valkā, tāpēc prasa SIA vai pēdiņas priekšā
+    vards: '(SIA\s*["“”„«»'']*|["“”„«»''])\s*(Valkas ceļ|VALKAS CEĻ)\w*'
+    apvieniba: ["valkas ceļi"]
+    apvieniba_vards: '(?i)valkas ceļi'
+    zinas: ['"Valkas ceļi" (SIA OR asfalta OR būvdarbi OR pārbūve)']
+
 # RSS plūsmas, kurās izlasa katru jauno rakstu un tekstā meklē uzņēmumu nosaukumus
 rss_pilnteksts:
   - {nosaukums: Latvijas Valsts ceļi, adrese: "https://lvceli.lv/feed/"}
