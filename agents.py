@@ -439,35 +439,51 @@ def finanses(ctx, fin):
 
 # ---------- mājaslapas ----------
 SVARIGAS = re.compile(r"jaunum|aktu[aā]l|zi[nņ]as|news|projekt|vakanc|karjer|objekt|blog|darbs", re.I)
-def saites(url):
+LAPOSANA = re.compile(r"(^|&)(page|lapa|paged)=\d+")
+def saites(url, baze):
+    """(saites, lapošanas saites) vienas vietnes robežās; tikai latviešu versija."""
     r = lejupielade(url, reizes=2); s = BeautifulSoup(r.content, "html.parser")
-    dom = urllib.parse.urlparse(r.url).netloc.removeprefix("www."); out = {}
+    host = lambda n: n.lower().removeprefix("www.")
+    dom = host(urllib.parse.urlparse(r.url).netloc); out, lapo = {}, set()
     for a in s.find_all("a", href=True):
         try: u = urllib.parse.urlparse(urllib.parse.urljoin(r.url, a["href"].strip()))
         except ValueError: continue
-        if u.scheme not in ("http", "https") or u.netloc.removeprefix("www.") != dom: continue
-        if re.search(r"\.(jpe?g|png|webp|gif|svg|css|js|ics)$|/wp-(admin|login)|/(feed|page)/", u.path, re.I): continue
-        k = f"https://{u.netloc}{u.path.rstrip('/') or '/'}" + (f"?{u.query}" if re.search(r"(^|&)(id|p|lapa|page_id)=", u.query) else "")
+        if u.scheme not in ("http", "https") or host(u.netloc) != dom: continue
+        if re.search(r"\.(jpe?g|png|webp|gif|svg|css|js|ics)$|/wp-(admin|login)|/feed/|^/(en|ru|en-gb|et|de)(/|$)", u.path, re.I): continue
+        if LAPOSANA.search(u.query) or re.search(r"/page/\d+", u.path): lapo.add(u._replace(netloc=baze, fragment="").geturl()); continue
+        k = f"https://{baze}{u.path.rstrip('/') or '/'}" + (f"?{u.query}" if re.search(r"(^|&)(id|p|page_id)=", u.query) else "")
         t = re.sub(r"\s+", " ", a.get_text(" ", strip=True) or a.get("title") or "")
         if len(t) > len(out.get(k, "")) or k not in out: out[k] = t
-    return out
+    return out, lapo
 
 def viena_lapa(ctx, u, adr):
     p = urllib.parse.urlparse(adr); rp = urllib.robotparser.RobotFileParser()
     try: rp.parse(SES.get(f"{p.scheme}://{p.netloc}/robots.txt", timeout=30).text.splitlines())
     except requests.RequestException: rp.parse([])
     if not rp.can_fetch(UA, adr): raise RuntimeError("robots.txt neatļauj")
-    visas = saites(adr)
+    visas, lapo = saites(adr, p.netloc)
     if not visas: raise RuntimeError("lapā nav nevienas saites (iespējams, saturu veido JavaScript)")
-    for s in [s for s, t in visas.items() if SVARIGAS.search(urllib.parse.urlparse(s).path + " " + t) and not s.lower().endswith(".pdf")][:8]:
-        if not rp.can_fetch(UA, s): continue
-        time.sleep(1)
-        try:
-            for k, t in saites(s).items(): visas.setdefault(k, t)
-        except requests.RequestException: pass
-    zin = ctx.stav.setdefault("lapas", {}); sak = adr in zin; bija = set(zin.get(adr, []))
+    zin = ctx.stav.setdefault("lapas2", {}); sak = adr in zin; bija = set(zin.get(adr, []))
+    # Vispirms sadaļu lapas (īsākais ceļš), nevis atsevišķi projekti. Pirmajā reizē iziet arī visu arhīvu pa lapām,
+    # lai veci projekti, ko vietne pamīšus izceļ, vēlāk neizskatītos pēc jaunumiem.
+    dzil = lambda s: urllib.parse.urlparse(s).path.count("/")
+    rinda = sorted((s for s, t in visas.items() if SVARIGAS.search(urllib.parse.urlparse(s).path) and not s.lower().endswith(".pdf")), key=lambda s: (dzil(s), len(s)))[:8]
+    rinda += [] if sak else sorted(lapo)
+    apsk, limits = {adr}, 8 if sak else 60
+    while rinda and limits:
+        s = rinda.pop(0)
+        if s in apsk or not rp.can_fetch(UA, s): continue
+        apsk.add(s); limits -= 1; time.sleep(1)
+        try: jl, jp = saites(s, p.netloc)
+        except requests.RequestException: continue
+        for k, t in jl.items():
+            if len(t) > len(visas.get(k, "")) or k not in visas: visas[k] = t
+        if not sak: rinda += sorted(jp - apsk - set(rinda))
     jaunas = {k: t for k, t in visas.items() if k not in bija}
     zin[adr] = sorted(bija | set(visas))
+    def vecs(t):
+        g = re.search(r"\bGads:\s*(20\d\d)", t); return bool(g) and int(g[1]) < ctx.diena.year - 1
+    jaunas = {k: t for k, t in jaunas.items() if not vecs(t)}
     if not sak or not jaunas: return []
     if len(jaunas) > 12:
         return [ieraksts(atsl(adr, ctx.diena), "majaslapa", u["kods"], f"Mājaslapā {len(jaunas)} jaunas saites (varbūt pārveidota lapa)", "", adr, p.netloc, str(ctx.diena))]
@@ -537,6 +553,7 @@ def palaist(sakne=SAKNE, diena=None):
         darbi = [d for d in darbi if d[0] != "piedavajumi"]
         arhivs = [x for x in arhivs if x["veids"] != "piedavajums"]
         stav.get("avoti", {}).pop("EIS piedāvājumi", None); stav.pop("piedavajumi_gada", None)
+    if "lapas2" not in stav: arhivs = [x for x in arhivs if x["veids"] != "majaslapa"]; stav.pop("lapas", None)      # mājaslapu uzskaite sākta no jauna
     if "ligumi3" not in stav: arhivs = [x for x in arhivs if x["veids"] != "ligums"]      # līgumu uzskaite sākta no jauna
     jauni, av, neizd = [], stav.setdefault("avoti", {}), []
     for kods, nos, f in darbi:
