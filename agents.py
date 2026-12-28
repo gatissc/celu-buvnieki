@@ -254,7 +254,8 @@ def savienot(rindas):
     Vispārīgo vienošanos iepirkumos katrs līgums ir atsevišķs. Atgriež {pirmā dokumenta atslēga: līgums ar pēdējo summu}."""
     visparigi = {r["i"] for r in rindas if r["vv"]}
     ked, out = {}, {}
-    for r in sorted(rindas, key=lambda r: int(r["did"] or 0)):
+    # vienam dokumentam mēdz būt vairākas summas; pilna kārtošana, lai rezultāts nav atkarīgs no rindu secības
+    for r in sorted(rindas, key=lambda r: (int(r["did"] or 0), r["gads"], r["s"] or 0, r["c"], r["lid"])):
         k = ked.setdefault((r["i"], r["dn"], r["reg"] or r["c"], r["kods"]), [])
         def der(l):
             if r["lid"] and r["lid"] == l["lid"]: return True
@@ -263,12 +264,12 @@ def savienot(rindas):
         if l: l.update(s=r["s"] or l["s"], did=r["did"])
         else: k.append(dict(r))
     for (i, dn, reg, kods), k in ked.items():
-        for l in k: out[f"{i}|{l['lid'] or dn}|{reg}|{kods}"] = l
+        for l in k: out[f"{i}|{dn}|{l['lid']}|{reg}|{kods}"] = l
     return out
 
 def ligumi(ctx):
     out, sumas, gads = [], {}, ctx.diena.year
-    pirmais = "ligumi2" not in ctx.stav; zin = ctx.stav.setdefault("ligumi2", {}); ctx.stav.pop("ligumi", None)
+    pirmais = "ligumi3" not in ctx.stav; zin = ctx.stav.setdefault("ligumi3", {}); [ctx.stav.pop(x, None) for x in ("ligumi", "ligumi2")]
     rez = gada_resursi("iepirkumu-rezultatu-datu-grupa", set(range(gads - 7, gads + 1)))   # vecie gadi vajadzīgi, lai grozījumu neuzskatītu par jaunu līgumu
     if not {gads, gads - 1} & set(rez): raise RuntimeError("nav atrasts jaunākais līgumu fails")
     rindas, redz = [], set()
@@ -286,8 +287,12 @@ def ligumi(ctx):
         sar = ",".join(f"'{x}','{x}.0'" for x in dok[n:n + 80])
         for r in sql(f'SELECT "{L["did"]}" "did","{L["cr"]}" "cr" FROM "{rez[gads]}" WHERE "{L["did"]}"::text IN ({sar})'):
             uzv.setdefault(iep_id(r["did"]), set()).add(regnr(r["cr"]))
+    skait = set()
     for v in visi.values():
         if len(uzv.get(v["did"], ())) > 1: v["vv"] = True
+        dk = (v["did"], v["kods"], v["s"])            # viens līgums par vairākām daļām atkārtojas pie katras daļas
+        if v["did"] and dk in skait: continue
+        skait.add(dk)
         if v["gads"] == gads and v["s"] and not v["vv"]: sumas[v["kods"]] = sumas.get(v["kods"], 0) + v["s"]
     main = {a: v for a, v in visi.items() if a not in zin or (v["s"] and abs(v["s"] - (zin[a] or 0)) > .01)}
     nos, ids = {}, [] if pirmais else sorted({v["i"] for v in main.values()})
@@ -506,6 +511,7 @@ def palaist(sakne=SAKNE, diena=None):
         darbi = [d for d in darbi if d[0] != "piedavajumi"]
         arhivs = [x for x in arhivs if x["veids"] != "piedavajums"]
         stav.get("avoti", {}).pop("EIS piedāvājumi", None); stav.pop("piedavajumi_gada", None)
+    if "ligumi3" not in stav: arhivs = [x for x in arhivs if x["veids"] != "ligums"]      # līgumu uzskaite sākta no jauna
     jauni, av, neizd = [], stav.setdefault("avoti", {}), []
     for kods, nos, f in darbi:
         kopija = json.dumps(stav)          # ja avots pusceļā kļūdās, neko neiegaumē, lai nākamreiz nepazustu
