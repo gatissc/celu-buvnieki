@@ -1,0 +1,53 @@
+name: Ceļu būvnieki
+on:
+  schedule:
+    # GitHub laiks ir UTC. Rīgā 17:47: vasarā 14:47, ziemā 15:47. Nepareizo no abiem izlaiž.
+    - cron: "47 14 * * *"
+    - cron: "47 15 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: celu-buvnieki
+jobs:
+  agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Vai šis ir īstais laiks
+        id: laiks
+        env:
+          CRON: ${{ github.event.schedule }}
+        run: |
+          nobide=$(TZ=Europe/Riga date +%z)
+          ok=true
+          if [ "$CRON" = "47 14 * * *" ] && [ "$nobide" != "+0300" ]; then ok=false; fi
+          if [ "$CRON" = "47 15 * * *" ] && [ "$nobide" != "+0200" ]; then ok=false; fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+      - if: steps.laiks.outputs.ok == 'true'
+        uses: actions/checkout@v5
+      - if: steps.laiks.outputs.ok == 'true'
+        uses: actions/setup-python@v6
+        with: { python-version: "3.12", cache: pip }
+      - if: steps.laiks.outputs.ok == 'true'
+        run: pip install -r requirements.txt
+      - name: Savākt un nosūtīt
+        if: steps.laiks.outputs.ok == 'true'
+        id: vakt
+        continue-on-error: true
+        env:
+          GMAIL_LIETOTAJS: ${{ secrets.GMAIL_LIETOTAJS }}
+          GMAIL_PAROLE: ${{ secrets.GMAIL_PAROLE }}
+          SANEMEJI: ${{ secrets.SANEMEJI }}
+        run: python agents.py
+      - name: Saglabāt
+        if: steps.laiks.outputs.ok == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data docs
+          git diff --cached --quiet || git commit -m "Jaunumi $(TZ=Europe/Riga date +%F)"
+          git pull --rebase && git push
+      - name: Ziņot par kļūdu
+        if: steps.laiks.outputs.ok == 'true' && steps.vakt.outcome == 'failure'
+        run: exit 1
