@@ -28,7 +28,7 @@ def sodien(): return dt.datetime.now(ZoneInfo("Europe/Riga")).date()
 def lejupielade(url, params=None, reizes=3):
     for i in range(reizes):
         try:
-            r = SES.get(url, params=params, timeout=90)
+            r = SES.get(url, params=params, timeout=(20, 90))
             if r.status_code in (429, 500, 502, 503, 504) and i < reizes - 1: raise requests.ConnectionError(f"HTTP {r.status_code}")
             r.raise_for_status()
             return r
@@ -85,6 +85,8 @@ class Konteksts:
 
 # ---------- ziņas ----------
 def lasi_rss(saturs):
+    a = re.search(rb"<\?xml|<rss", saturs)              # lvceli.lv pirms XML ieliek svešu <script>
+    if a: saturs = saturs[a.start():]
     for it in ET.fromstring(saturs).iter("item"):
         g = lambda t: (it.findtext(t) or "").strip()
         try: d = str(email.utils.parsedate_to_datetime(g("pubDate")).astimezone(ZoneInfo("Europe/Riga")).date())
@@ -246,37 +248,61 @@ def piedavajumi(ctx):
     ctx.stav["piedavajumi_gada"] = {k: len(v) for k, v in skaits.items()}
     return out
 
+def savienot(rindas):
+    """EIS katru līguma grozījumu publicē kā atsevišķu līgumu bez saites uz sākotnējo.
+    Par grozījumu uzskata ierakstu tam pašam uzvarētājam tajā pašā iepirkumā un daļā, ja summa atšķiras mazāk par 30 %.
+    Vispārīgo vienošanos iepirkumos katrs līgums ir atsevišķs. Atgriež {pirmā dokumenta atslēga: līgums ar pēdējo summu}."""
+    visparigi = {r["i"] for r in rindas if r["vv"]}
+    ked, out = {}, {}
+    for r in sorted(rindas, key=lambda r: int(r["did"] or 0)):
+        k = ked.setdefault((r["i"], r["dn"], r["reg"] or r["c"], r["kods"]), [])
+        def der(l):
+            if r["lid"] and r["lid"] == l["lid"]: return True
+            return r["i"] not in visparigi and r["s"] and l["s"] and abs(r["s"] - l["s"]) < .3 * l["s"]
+        l = next((l for l in reversed(k) if der(l)), None)
+        if l: l.update(s=r["s"] or l["s"], did=r["did"])
+        else: k.append(dict(r))
+    for (i, dn, reg, kods), k in ked.items():
+        for l in k: out[f"{i}|{l['lid'] or dn}|{reg}|{kods}"] = l
+    return out
+
 def ligumi(ctx):
-    out, gadi, sumas = [], {ctx.diena.year, ctx.diena.year - 1}, {}
-    pirmais, zin = ctx.pirmais("ligumi"), ctx.stav.setdefault("ligumi", {})
-    ped = gada_resursi("iepirkumu-piedavajumu-atversanu-datu-grupa", gadi)
-    rez = gada_resursi("iepirkumu-rezultatu-datu-grupa", gadi)
-    if not rez: raise RuntimeError("nav atrasts neviens līgumu fails")
-    atr = {}
-    for gads, rid in sorted(rez.items()):
+    out, sumas, gads = [], {}, ctx.diena.year
+    pirmais = "ligumi2" not in ctx.stav; zin = ctx.stav.setdefault("ligumi2", {}); ctx.stav.pop("ligumi", None)
+    rez = gada_resursi("iepirkumu-rezultatu-datu-grupa", set(range(gads - 7, gads + 1)))   # vecie gadi vajadzīgi, lai grozījumu neuzskatītu par jaunu līgumu
+    if not {gads, gads - 1} & set(rez): raise RuntimeError("nav atrasts jaunākais līgumu fails")
+    rindas, redz = [], set()
+    for g, rid in sorted(rez.items()):
         for r in sql(f'SELECT {kol(L)} FROM "{rid}" WHERE {nosac(ctx, L["cr"], L["c"])}'):
             for kods in kuri(ctx, tirs(r["c"]), regnr(r["cr"])):
-                i, x = iep_id(r["id"]), skaitlis(tirs(r["s"]))
-                dok = iep_id(tirs(r["lid"]) or tirs(r["did"]))
-                a = f"l{i}|{dok}|{regnr(r['cr'])}|{kods}" if dok else f"l{i}|{tirs(r['dn'])}|{regnr(r['cr'])}|{kods}"
-                atr[a] = dict(i=i, kods=kods, c=tirs(r["c"]), reg=regnr(r["cr"]), s=x, vv=tirs(r["vv"]).lower() in ("jā", "ja", "true", "1"), gads=gads)
-    for a, v in atr.items():
-        if v["gads"] == ctx.diena.year and v["s"] and not v["vv"]: sumas[v["kods"]] = sumas.get(v["kods"], 0) + v["s"]
-    main = {a: v for a, v in atr.items() if a not in zin or (v["s"] and zin[a] and abs(v["s"] - zin[a]) > .01)}
-    nos = {}
-    ids = sorted({v["i"] for v in main.values()}) if not pirmais else []
+                v = dict(i=iep_id(r["id"]), dn=iep_id(tirs(r["dn"])), kods=kods, c=tirs(r["c"]), reg=regnr(r["cr"]), s=skaitlis(tirs(r["s"])),
+                         lid=iep_id(tirs(r["lid"])), did=iep_id(tirs(r["did"])), vv=tirs(r["vv"]).lower() in ("jā", "ja", "true", "1"), gads=g)
+                a = tuple(v[x] for x in ("i", "dn", "reg", "c", "kods", "s", "lid", "did"))
+                if a not in redz: redz.add(a); rindas.append(v)
+    visi = savienot(rindas)
+    # viens dokuments ar vairākiem uzvarētājiem ir kopīgi griesti, nevis katra līgums
+    dok = sorted({v["did"] for v in visi.values() if v["gads"] == gads and v["did"] and not v["vv"]}); uzv = {}
+    for n in range(0, len(dok) if gads in rez else 0, 80):
+        sar = ",".join(f"'{x}','{x}.0'" for x in dok[n:n + 80])
+        for r in sql(f'SELECT "{L["did"]}" "did","{L["cr"]}" "cr" FROM "{rez[gads]}" WHERE "{L["did"]}"::text IN ({sar})'):
+            uzv.setdefault(iep_id(r["did"]), set()).add(regnr(r["cr"]))
+    for v in visi.values():
+        if len(uzv.get(v["did"], ())) > 1: v["vv"] = True
+        if v["gads"] == gads and v["s"] and not v["vv"]: sumas[v["kods"]] = sumas.get(v["kods"], 0) + v["s"]
+    main = {a: v for a, v in visi.items() if a not in zin or (v["s"] and abs(v["s"] - (zin[a] or 0)) > .01)}
+    nos, ids = {}, [] if pirmais else sorted({v["i"] for v in main.values()})
+    ped = gada_resursi("iepirkumu-piedavajumu-atversanu-datu-grupa", set(range(gads - 7, gads + 1))) if ids else {}
     for n in range(0, len(ids), 50):
         sar = ",".join(f"'{x}','{x}.0'" for x in ids[n:n + 50])
         for rid in ped.values():
             for r in sql(f'SELECT DISTINCT "Iepirkuma_ID" "id","Iepirkuma_nosaukums" "n","Pasutitaja_nosaukums" "p" FROM "{rid}" WHERE "Iepirkuma_ID"::text IN ({sar})'):
                 nos[iep_id(r["id"])] = tirs(r["n"]), tirs(r["p"])
     for a, v in main.items():
-        bija = zin.get(a)
-        zin[a] = v["s"]
-        if pirmais: continue         # līgumam datos nav noslēgšanas datuma, tāpēc pirmajā reizē tikai iegaumē
+        bija = zin.get(a); zin[a] = v["s"]
+        if pirmais: continue         # datos nav noslēgšanas datuma, tāpēc pirmajā reizē tikai iegaumē
         n, p = nos.get(v["i"], (f"Iepirkums {v['i']}", ""))
         s = eur(v["s"]) if v["s"] else "summa nav norādīta"
-        if a in atr and bija: t = f"{v['c']}: līguma summa mainīta no {eur(bija)} uz {s}"
+        if bija: t = f"{v['c']}: līguma summa mainīta no {eur(bija)} uz {s}"
         else: t = f"{v['c']}: {'vispārīgā vienošanās, griesti ' if v['vv'] else 'jauns līgums, '}{s}"
         out.append(ieraksts(atsl(a, v["s"]), "ligums", v["kods"], n, t, EIS + v["i"], p, str(ctx.diena)))
     ctx.stav["ligumi_gada"] = {k: round(v, 2) for k, v in sumas.items()}
@@ -489,7 +515,9 @@ def palaist(sakne=SAKNE, diena=None):
     gaida = [x for x in arhivs if not x["nosutits"]]
     bridin = [n for n, a in av.items() if a["kl"] >= ctx.iest["bridinat_pec"]]
     kl = None
-    if gaida or ctx.iest["sutit_ari_tuksu"]:
+    if not ctx.iest.get("sutit_epastu", True):
+        for x in gaida: x["nosutits"] = True          # ja e-pastu vēlāk ieslēdz, vecos jaunumus nesūta
+    elif gaida or ctx.iest["sutit_ari_tuksu"]:
         tema = f"Ceļu būvnieki {diena:%d.%m.%Y}: " + (f"jaunumi ({len(gaida)})" if gaida else "jaunumu nav")
         try:
             if sutit(tema, epasts_html(ctx, gaida, bridin)):

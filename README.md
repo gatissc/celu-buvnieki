@@ -1,11 +1,11 @@
 # Ceļu būvnieki
 
-Katru dienu ap plkst. 18:00 apkopo jaunumus par SC Grupu, Binders (t.sk. Limbažu ceļi), CBS Igate (t.sk. Ceļu būvniecības sabiedrība Igate, Igates Betons), ACBR (t.sk. A.C.B.), CTB, VIA un VIANOVA. Ja ir kas jauns, nosūta e-pastu un papildina pārskata lapu.
+Katru dienu ap plkst. 18:00 apkopo jaunumus par SC Grupu, Binders (t.sk. Limbažu ceļi), CBS Igate (t.sk. Ceļu būvniecības sabiedrība Igate, Igates Betons), ACBR (t.sk. A.C.B.), CTB, VIA un VIANOVA. Rezultāts ir pārskata lapa `docs/index.html`. E-pasts ir izslēgts; to ieslēdz ar `sutit_epastu: true` failā `uznemumi.yaml`.
 
 ## Uzstādīšana
 
 1. Izveido GitHub repozitoriju un augšupielādē visu šīs mapes saturu, arī slēpto mapi `.github`.
-2. **Settings → Secrets and variables → Actions → New repository secret**:
+2. (Tikai e-pastam) **Settings → Secrets and variables → Actions → New repository secret**:
    - `GMAIL_LIETOTAJS`: Gmail adrese, no kuras sūtīt;
    - `GMAIL_PAROLE`: Google konta *lietotnes parole* (16 zīmes, nevis parastā parole);
    - `SANEMEJI`: saņēmēju adreses, atdalītas ar komatu. Ja nav norādīts, sūta uz to pašu Gmail adresi.
